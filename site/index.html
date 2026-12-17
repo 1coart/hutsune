@@ -59,6 +59,7 @@ nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-ra
 .near span small{display:block;color:var(--mute)}
 .app{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
 @media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+@media(max-width:899px){.cam{order:-1}#map{height:340px}}
 #map{height:420px;border-radius:14px;z-index:0}
 @media(min-width:900px){#map{height:100%;min-height:460px}}
 .pin{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #0006}
@@ -248,7 +249,7 @@ function near(){
  $('near').innerHTML=`<li><small>${esc(t().nr(S.destName))}</small></li>`+L.map(({c,m})=>{const l=LIVE[c.id];const ok=l&&l.status=='ok';
   return `<li><button data-id="${c.id}" aria-pressed="${c.id==S.cam}"><span>${esc(c.n)}<small>${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km'}</small></span>${ok?`<b class="${l.free?'f':'z'}">${l.free} ${t().free(l.free)}</b>`:`<b class="n">${t().nd}</b>`}</button></li>`}).join('');
 }
-function setDest(ll,name){S.dest=ll;S.destName=name;
+function setDest(ll,name){S.dest=ll;S.destName=name;if(innerWidth<900)setTimeout(()=>document.querySelector('.cam').scrollIntoView({behavior:'smooth',block:'start'}),400);
  if(pin)pin.remove();if(ring)ring.remove();
  pin=L_.marker(ll,{zIndexOffset:2000,interactive:false,icon:L_.divIcon({className:'',iconSize:[28,36],iconAnchor:[14,36],html:'<svg width="28" height="36" viewBox="0 0 28 36"><path d="M14 35C14 35 2 21 2 13a12 12 0 0 1 24 0c0 8-12 22-12 22z" fill="#14181a" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="5" fill="#fff"/></svg>'})}).addTo(map);ring=L_.circle(ll,{radius:700,color:'#1a385e',weight:2,dashArray:'6 6',fillOpacity:.06}).addTo(map);
  const cand=CAMS.filter(c=>LIVE[c.id]&&LIVE[c.id].status=='ok').map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]);
