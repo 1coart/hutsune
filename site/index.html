@@ -294,7 +294,7 @@ async function analyse(id){
  const free=spaces.filter(x=>x.state=='free').length;
  if(AN[id]&&AN[id].url)URL.revokeObjectURL(AN[id].url);
  AN[id]={id,free,occupied:spaces.length-free,total:spaces.length,spaces,analysed:new Date().toISOString(),url:URL.createObjectURL(blob),live:true};
- if(LIVE[id]){LIVE[id].free=free;LIVE[id].status='ok'}return AN[id]}
+ if(LIVE[id]){LIVE[id].free=free;LIVE[id].status='ok'}if(map&&CAMS.length){drawMarkers();near()}return AN[id]}
 async function analyseAll(){for(const id of Object.keys(ZONAS)){try{await analyse(+id)}catch(e){}}drawMarkers();near();if(AN[S.cam])drawCam()}
 let GEN=null;
 function lang(){document.documentElement.lang=S.lang;try{localStorage.setItem('hutsune-lang',S.lang)}catch(e){}
