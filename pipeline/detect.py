@@ -68,12 +68,15 @@ def main():
     for cam in CFG['cameras']:
         cid = cam['id']; rec = {k: cam[k] for k in ('id', 'name', 'lat', 'lon')}
         try:
-            im = fetch(cid)
-            boxes = detect(sess, im)
-            spaces = []
-            for i, p in enumerate(cam['slots']):
-                c = max([coverage(p, b) for b in boxes] + [0])
-                spaces.append({'id': f'{cid}-{i+1}', 'state': 'occupied' if c >= 0.3 else 'free', 'polygon': p})
+            # Dos imágenes separadas unos segundos: una plaza solo cuenta como libre si lo está en ambas
+            # (evita contar como libre un hueco por el que pasa o maniobra un coche).
+            states = []
+            for k in range(2):
+                if k: time.sleep(8)
+                boxes = detect(sess, fetch(cid))
+                states.append([max([coverage(p, b) for b in boxes] + [0]) < 0.3 for p in cam['slots']])
+            spaces = [{'id': f'{cid}-{i+1}', 'state': 'free' if states[0][i] and states[1][i] else 'occupied', 'polygon': p}
+                      for i, p in enumerate(cam['slots'])]
             free = sum(s['state'] == 'free' for s in spaces)
             rec.update(status='ok', analysed=now.isoformat(), free=free, occupied=len(spaces) - free,
                        total=len(spaces), vehicles_detected=len(boxes), spaces=spaces)

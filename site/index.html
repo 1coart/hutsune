@@ -254,7 +254,7 @@ function setDest(ll,name){S.dest=ll;S.destName=name;if(innerWidth<900)setTimeout
  pin=L_.marker(ll,{zIndexOffset:2000,interactive:false,icon:L_.divIcon({className:'',iconSize:[28,36],iconAnchor:[14,36],html:'<svg width="28" height="36" viewBox="0 0 28 36"><path d="M14 35C14 35 2 21 2 13a12 12 0 0 1 24 0c0 8-12 22-12 22z" fill="#14181a" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="5" fill="#fff"/></svg>'})}).addTo(map);ring=L_.circle(ll,{radius:700,color:'#1a385e',weight:2,dashArray:'6 6',fillOpacity:.06}).addTo(map);
  const cand=CAMS.filter(c=>LIVE[c.id]&&LIVE[c.id].status=='ok').map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]);
  const any=CAMS.map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]);
- S.cam=(cand[0]&&cand[0][1]<1200)?cand[0][0]:any[0][0];map.setView(ll,15);drawCam();near()}
+ S.cam=(cand[0]&&cand[0][1]<1200)?cand[0][0]:any[0][0];map.setView(ll,15);drawCam();near();if(PROXY)analyseNear(ll)}
 function drawRest(){
  $('lights').innerHTML=PARK.map(([n,v,s])=>`<div class="lt"><i style="background:var(${s=='hi'?'--free':s=='mid'?'--part':'--busy'})"></i><div><b>${n}</b><span>${t()[s]} · ${t().spaces(v)}</span></div></div>`).join('');
  $('zones').innerHTML=Object.keys(ZON).map(z=>`<button data-z="${z}" aria-pressed="${z==S.zone}">${z}</button>`).join('');
@@ -287,15 +287,30 @@ async function detectZone(bmp,zone,sx,sy){
   const cx=o[i],cy=o[N+i],w=o[2*N+i],h=o[3*N+i];B.push({sc,b:[cx-w/2,cy-h/2,cx+w/2,cy+h/2]})}
  B.sort((a,b)=>b.sc-a.sc);const keep=[];for(const a of B){if(keep.every(k=>{const ix=Math.max(0,Math.min(a.b[2],k.b[2])-Math.max(a.b[0],k.b[0])),iy=Math.max(0,Math.min(a.b[3],k.b[3])-Math.max(a.b[1],k.b[1])),I=ix*iy,U=(a.b[2]-a.b[0])*(a.b[3]-a.b[1])+(k.b[2]-k.b[0])*(k.b[3]-k.b[1])-I;return I/U<.5}))keep.push(a)}
  return keep.map(k=>k.b.map((v,j)=>j%2==0?((v-px)/r+X0)/sx:((v-py)/r+Y0)/sy))}
-async function analyse(id){
+let LOCK=Promise.resolve();const locked=fn=>{const p=LOCK.then(fn);LOCK=p.catch(()=>{});return p};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function rawAnalyse(id){
  const z=ZONAS[id];const res=await fetch(`${PROXY}/kamera/${id}.jpg?t=${Date.now()}`);if(!res.ok)throw new Error('img');
  const blob=await res.blob(),bmp=await createImageBitmap(blob),sx=bmp.width/1280,sy=bmp.height/720;
- let boxes=[];for(const zone of z.zones)boxes=boxes.concat(await detectZone(bmp,zone,sx,sy));
- const spaces=z.slots.map((p,i)=>({id:`${id}-${i+1}`,state:Math.max(0,...boxes.map(b=>cover(p,b)))>=.3?'occupied':'free',polygon:p}));
+ let boxes=[];for(const zone of z.zones)boxes=boxes.concat(await locked(()=>detectZone(bmp,zone,sx,sy)));
+ return{blob,free:z.slots.map(p=>Math.max(0,...boxes.map(b=>cover(p,b)))<.3),t:Date.now()}}
+const RAW={},BUSY={};
+async function analyse(id){
+ if(BUSY[id])return BUSY[id];
+ return BUSY[id]=(async()=>{try{
+ const z=ZONAS[id];let prev=RAW[id];
+ if(!prev||Date.now()-prev.t>120000){prev=await rawAnalyse(id);await sleep(6000)}
+ const cur=await rawAnalyse(id);RAW[id]=cur;
+ // una plaza solo es libre si lo está en dos imágenes seguidas (evita coches maniobrando)
+ const spaces=z.slots.map((p,i)=>({id:`${id}-${i+1}`,state:cur.free[i]&&prev.free[i]?'free':'occupied',polygon:p}));
  const free=spaces.filter(x=>x.state=='free').length;
  if(AN[id]&&AN[id].url)URL.revokeObjectURL(AN[id].url);
- AN[id]={id,free,occupied:spaces.length-free,total:spaces.length,spaces,analysed:new Date().toISOString(),url:URL.createObjectURL(blob),live:true};
+ AN[id]={id,free,occupied:spaces.length-free,total:spaces.length,spaces,analysed:new Date().toISOString(),url:URL.createObjectURL(cur.blob),live:true};
  if(LIVE[id]){LIVE[id].free=free;LIVE[id].status='ok'}if(map&&CAMS.length){drawMarkers();near()}return AN[id]}
+ finally{delete BUSY[id]}})()}
+async function analyseNear(ll){
+ const ids=CAMS.filter(c=>ZONAS[c.id]).map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]).slice(0,4).filter(x=>x[1]<2500).map(x=>x[0]);
+ await Promise.all(ids.map(id=>analyse(id).catch(()=>{})))}
 async function analyseAll(){for(const id of Object.keys(ZONAS)){try{await analyse(+id)}catch(e){}}drawMarkers();near();if(AN[S.cam])drawCam()}
 let GEN=null;
 function lang(){document.documentElement.lang=S.lang;try{localStorage.setItem('hutsune-lang',S.lang)}catch(e){}
@@ -320,7 +335,6 @@ async function start(){
  CAMS=cams;AUZ=auz;live.cameras.forEach(c=>LIVE[c.id]=c);GEN=live.generated;
  $('auzoak').innerHTML=Object.keys(AUZ).map(a=>`<option value="${a}">`).join('');
  drawMarkers();lang();
- if(PROXY)analyseAll();
 }
 start();
 setInterval(()=>{if(PROXY&&ZONAS[S.cam]&&!document.hidden)drawCam(true)},30000);
