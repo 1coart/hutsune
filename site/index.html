@@ -187,7 +187,7 @@ footer{border-top:1px solid var(--line);padding-block:22px 40px;color:var(--mute
 const T={
 eu:{lema:'Hutsuneak bete · Bilbon aparkalekua aurkitu, datu irekiekin',n1:'Kamerak',n2:'Aparkalekuak',n3:'Aurreikuspena',n4:'Plaza bereziak',
 g1:'Zuzeneko analisia (plaza libreak)',g2:'Kamera erabilgarria',g3:'Kamera partziala',tag:'Adibideko datuak',live:'Zuzenean',rl:'Irudia eguneratu',
-q1:'Nora zoaz?',q2:'edo egin klik mapan',nr:n=>n?`${n}: kamerarik gertukoenak`:'Kamerarik gertukoenak, markatutako puntutik',nd:'analisirik gabe oraindik',
+q1:'Nora zoaz?',ng:'gauez analisirik gabe',night:'Gauez kamera honen irudia ilunegia da; ez dugu plaza kopururik ematen, akatsik ez egiteko. Irudia zuzenean ikus dezakezu.',q2:'edo egin klik mapan',nr:n=>n?`${n}: kamerarik gertukoenak`:'Kamerarik gertukoenak, markatutako puntutik',nd:'analisirik gabe oraindik',
 free:n=>'plaza libre',meta:(o,t)=>`${o} beteta · ${t} plaza zainduta`,ago:m=>m<1?'oraintxe':`duela ${m} min`,
 note:a=>`Irudia zuzenean kargatzen da GeoBilbaotik. Plazen analisia: ${a} (10 minuturo eguneratzen da). Irudiak ez dira gordetzen.`,
 na:'Kamera hau ez dago oraindik analizatuta. Irudia zuzenean ikus dezakezu.',err:'Ezin izan da irudia kargatu.',
@@ -203,7 +203,7 @@ hi:'Leku asko',mid:'Gutxi',full:'Beteta',spaces:n=>`${n} leku`,fc:(z,h,n)=>`${z}
 sp:[['Egoiliarren aparkalekuak','Udal aparkalekuak egoiliarrentzat, kokapen eta prezioekin.','Datu irekia: Aparcamientos Municipales para Residentes'],['Kargagune elektrikoak','Ibilgailu elektrikoak kargatzeko puntuak kalean.','Datu irekia: Electrolineras'],['Taxi geltokiak','Aparkatu ezin den tokiak, nahasketak saihesteko.','Datu irekia: Paradas de Taxi'],['MUP plazak','Mugikortasun urriko pertsonentzako plazak.','Argitaratzeke: udalari irekitzea proposatzen zaio']]},
 es:{lema:'Hutsuneak bete · Encuentra aparcamiento en Bilbao con datos abiertos',n1:'Cámaras',n2:'Aparcamientos',n3:'Previsión',n4:'Plazas especiales',
 g1:'Análisis en directo (plazas libres)',g2:'Cámara útil',g3:'Cámara parcial',tag:'Datos de ejemplo',live:'En directo',rl:'Actualizar imagen',
-q1:'¿A dónde vas?',q2:'o pulsa en el mapa',nr:n=>n?`Cámaras más cercanas a ${n}`:'Cámaras más cercanas al punto marcado',nd:'aún sin análisis',
+q1:'¿A dónde vas?',ng:'sin análisis de noche',night:'De noche la imagen de esta cámara es demasiado oscura; no damos número de plazas para no equivocarnos. Puedes ver la imagen en directo.',q2:'o pulsa en el mapa',nr:n=>n?`Cámaras más cercanas a ${n}`:'Cámaras más cercanas al punto marcado',nd:'aún sin análisis',
 free:n=>n==1?'plaza libre':'plazas libres',meta:(o,t)=>`${o} ocupadas · ${t} plazas vigiladas`,ago:m=>m<1?'ahora mismo':`hace ${m} min`,
 note:a=>`La imagen se carga en directo desde GeoBilbao. Análisis de plazas: ${a} (se actualiza cada 10 minutos). Las imágenes no se guardan.`,
 na:'Esta cámara aún no se analiza. Puedes ver su imagen en directo.',err:'No se ha podido cargar la imagen.',
@@ -230,7 +230,7 @@ const mins=iso=>Math.max(0,Math.round((Date.now()-new Date(iso))/60000));
 const dist=(a,b)=>map.distance(a,b);
 function drawMarkers(){
  Object.values(marks).forEach(m=>m.remove());marks={};
- CAMS.forEach(c=>{const L=LIVE[c.id],live=L&&L.status=='ok',size=live?28:16;
+ CAMS.forEach(c=>{const L=LIVE[c.id],live=L&&L.status=='ok'&&L.free!=null,size=live?28:16;
   const html=live?`<div class="pin l" style="width:${size}px;height:${size}px;background:${L.free?'var(--free)':'var(--busy)'}">${L.free}</div>`:`<div class="pin" style="width:${size}px;height:${size}px;background:${c.u=='u'?'var(--brand)':'var(--part)'}"></div>`;
   const m=L_.marker([c.lat,c.lon],{icon:L_.divIcon({html,className:'',iconSize:[size,size]}),title:c.n,zIndexOffset:live?1000:0}).addTo(map);
   m.on('click',()=>{S.cam=c.id;drawCam();near()});marks[c.id]=m});
@@ -242,7 +242,9 @@ async function drawCam(fresh){
  if(PROXY&&ZONAS[c.id]){if(fresh||!AN[c.id]){$('c-note').textContent=t().busy;try{await analyse(c.id)}catch(e){}}if(c.id!=S.cam)return;d=AN[c.id]||null}
  if(!d)d=await loadDet(c.id);
  $('c-name').textContent=c.n;$('c-live').style.visibility=d?'visible':'hidden';
- if(d){$('c-free').textContent=d.free+' '+t().free(d.free);$('c-free').className='big'+(d.free?'':' zero');$('c-meta').textContent=t().meta(d.occupied,d.total);
+ if(d&&d.night){$('c-free').textContent='—';$('c-free').className='big na';$('c-meta').textContent='';$('c-note').textContent=t().night;
+  $('shot').innerHTML=`<img alt="${esc(c.n)}" src="${IMG(c.id)}">`}
+ else if(d){$('c-free').textContent=d.free+' '+t().free(d.free);$('c-free').className='big'+(d.free?'':' zero');$('c-meta').textContent=t().meta(d.occupied,d.total);
   $('c-note').textContent=d.live?t().now:t().note(t().ago(mins(d.analysed)));
   $('shot').innerHTML=`<img alt="${esc(c.n)}" src="${d.live?d.url:IMG(c.id)}"><svg viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">${d.spaces.map(s=>`<polygon class="${s.state}" points="${s.polygon.map(q=>q.join(',')).join(' ')}"/>`).join('')}</svg>`}
  else{$('c-free').textContent='—';$('c-free').className='big na';$('c-meta').textContent='';$('c-note').textContent=t().na;
@@ -256,8 +258,8 @@ async function drawCam(fresh){
 function near(){
  if(!S.dest){$('near').innerHTML='';return}
  const L=CAMS.map(c=>({c,m:dist(S.dest,[c.lat,c.lon])})).sort((a,b)=>a.m-b.m).slice(0,5);
- $('near').innerHTML=`<li><small>${esc(t().nr(S.destName))}</small></li>`+L.map(({c,m})=>{const l=LIVE[c.id];const ok=l&&l.status=='ok';
-  return `<li><button data-id="${c.id}" aria-pressed="${c.id==S.cam}"><span>${esc(c.n)}<small>${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km'}</small></span>${ok?`<b class="${l.free?'f':'z'}">${l.free} ${t().free(l.free)}</b>`:`<b class="n">${t().nd}</b>`}</button></li>`}).join('');
+ $('near').innerHTML=`<li><small>${esc(t().nr(S.destName))}</small></li>`+L.map(({c,m})=>{const l=LIVE[c.id];const ok=l&&l.status=='ok'&&l.free!=null,ng=l&&l.status=='night';
+  return `<li><button data-id="${c.id}" aria-pressed="${c.id==S.cam}"><span>${esc(c.n)}<small>${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km'}</small></span>${ok?`<b class="${l.free?'f':'z'}">${l.free} ${t().free(l.free)}</b>`:`<b class="n">${ng?t().ng:t().nd}</b>`}</button></li>`}).join('');
 }
 function setDest(ll,name){S.dest=ll;S.destName=name;if(innerWidth<900)setTimeout(()=>document.querySelector('.cam').scrollIntoView({behavior:'smooth',block:'start'}),400);
  if(pin)pin.remove();if(ring)ring.remove();
@@ -286,14 +288,16 @@ async function session(){if(SESS)return SESS;if(!window.ort)await loadScript(ORT
 function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,yi]=p[i],[xj,yj]=p[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
 function cover(p,b){const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),fy=b[1]+(b[3]-b[1])*.4,st=Math.max(2,Math.round(Math.min(x1-x0,y1-y0)/12));let t=0,h=0;
  for(let x=x0;x<=x1;x+=st)for(let y=y0;y<=y1;y+=st){if(!inPoly(x,y,p))continue;t++;if(x>=b[0]&&x<=b[2]&&y>=fy&&y<=b[3])h++}return t?h/t:0}
+function sunAlt(lat=43.26,lon=-2.94,d=new Date()){const rad=Math.PI/180,day=(d-Date.UTC(d.getUTCFullYear(),0,0))/864e5,decl=-23.44*Math.cos(2*Math.PI*(day+10)/365),ha=(d.getUTCHours()+d.getUTCMinutes()/60-12)*15+lon;return Math.asin(Math.sin(lat*rad)*Math.sin(decl*rad)+Math.cos(lat*rad)*Math.cos(decl*rad)*Math.cos(ha*rad))/rad}
+const isNight=()=>sunAlt()<-2;
 async function detectZone(bmp,zone,sx,sy){
  const xs=zone.map(q=>q[0]),ys=zone.map(q=>q[1]);
  const P=120,c0=Math.max(0,Math.min(...xs)-P),c1=Math.min(1280,Math.max(...xs)+P),r0=Math.max(0,Math.min(...ys)-P),r1=Math.min(720,Math.max(...ys)+P);
  const X0=c0*sx,Y0=r0*sy,W=(c1-c0)*sx,H=(r1-r0)*sy,S=640,r=Math.min(S/W,S/H),dw=W*r,dh=H*r,px=(S-dw)/2,py=(S-dh)/2;
  const cv=document.createElement('canvas');cv.width=cv.height=S;const g=cv.getContext('2d',{willReadFrequently:true});g.fillStyle='rgb(114,114,114)';g.fillRect(0,0,S,S);g.drawImage(bmp,X0,Y0,W,H,px,py,dw,dh);
  const d=g.getImageData(0,0,S,S).data,inp=new Float32Array(3*S*S);for(let i=0;i<S*S;i++){inp[i]=d[i*4]/255;inp[i+S*S]=d[i*4+1]/255;inp[i+2*S*S]=d[i*4+2]/255}
- const s=await session(),out=(await s.run({[s.inputNames[0]]:new ort.Tensor('float32',inp,[1,3,S,S])}))[s.outputNames[0]],o=out.data,N=out.dims[2];
- let B=[];for(let i=0;i<N;i++){let sc=0;for(const k of VEHC){const v=o[(4+k)*N+i];if(v>sc)sc=v}if(sc<.15)continue;
+ const TH=isNight()?.05:.15,s=await session(),out=(await s.run({[s.inputNames[0]]:new ort.Tensor('float32',inp,[1,3,S,S])}))[s.outputNames[0]],o=out.data,N=out.dims[2];
+ let B=[];for(let i=0;i<N;i++){let sc=0;for(const k of VEHC){const v=o[(4+k)*N+i];if(v>sc)sc=v}if(sc<TH)continue;
   const cx=o[i],cy=o[N+i],w=o[2*N+i],h=o[3*N+i];B.push({sc,b:[cx-w/2,cy-h/2,cx+w/2,cy+h/2]})}
  B.sort((a,b)=>b.sc-a.sc);const keep=[];for(const a of B){if(keep.every(k=>{const ix=Math.max(0,Math.min(a.b[2],k.b[2])-Math.max(a.b[0],k.b[0])),iy=Math.max(0,Math.min(a.b[3],k.b[3])-Math.max(a.b[1],k.b[1])),I=ix*iy,U=(a.b[2]-a.b[0])*(a.b[3]-a.b[1])+(k.b[2]-k.b[0])*(k.b[3]-k.b[1])-I;return I/U<.5}))keep.push(a)}
  return keep.map(k=>k.b.map((v,j)=>j%2==0?((v-px)/r+X0)/sx:((v-py)/r+Y0)/sy))}
@@ -308,7 +312,9 @@ const RAW={},BUSY={};
 async function analyse(id){
  if(BUSY[id])return BUSY[id];
  return BUSY[id]=(async()=>{try{
- const z=ZONAS[id];let prev=RAW[id];
+ const z=ZONAS[id];
+ if(isNight()&&z.night_ok===false){AN[id]={id,night:true,free:null,total:z.slots.length,spaces:[],live:true,analysed:new Date().toISOString()};if(LIVE[id]){LIVE[id].free=null;LIVE[id].status='night'}if(map&&CAMS.length){drawMarkers();near()}return AN[id]}
+ let prev=RAW[id];
  if(!prev||Date.now()-prev.t>120000){prev=await rawAnalyse(id);await sleep(6000)}
  const cur=await rawAnalyse(id);RAW[id]=cur;
  // una plaza solo es libre si lo está en dos imágenes seguidas (evita coches maniobrando)

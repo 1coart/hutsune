@@ -32,6 +32,14 @@ def coverage(p, b):
             if b[0] <= x <= b[2] and fy <= y <= b[3]: hit += 1
     return hit / tot if tot else 0
 
+def sun_altitude(lat=43.26, lon=-2.94, t=None):
+    import math
+    t = t or datetime.datetime.now(datetime.timezone.utc)
+    day = t.timetuple().tm_yday; rad = math.pi / 180
+    decl = -23.44 * math.cos(2 * math.pi * (day + 10) / 365)
+    ha = (t.hour + t.minute / 60 - 12) * 15 + lon
+    return math.asin(math.sin(lat*rad)*math.sin(decl*rad) + math.cos(lat*rad)*math.cos(decl*rad)*math.cos(ha*rad)) / rad
+
 def fetch(cid):
     req = urllib.request.Request(IMG.format(cid), headers={'User-Agent': 'Hutsune/1.0 (datos abiertos)'})
     with urllib.request.urlopen(req, timeout=30) as r:
@@ -65,15 +73,21 @@ def main():
     now = datetime.datetime.now(datetime.timezone.utc).replace(microsecond=0)
     OUT.joinpath('kamerak').mkdir(parents=True, exist_ok=True)
     summary = []
+    night = sun_altitude() < -2  # de noche: umbral más bajo y solo cámaras fiables con poca luz
     for cam in CFG['cameras']:
         cid = cam['id']; rec = {k: cam[k] for k in ('id', 'name', 'lat', 'lon')}
+        if night and cam.get('night_ok') is False:
+            rec.update(status='night', analysed=now.isoformat(), free=None, spaces=[])
+            json.dump(rec, open(OUT / 'kamerak' / f'{cid}.json', 'w'), ensure_ascii=False, indent=1)
+            summary.append({k: rec.get(k) for k in ('id', 'name', 'lat', 'lon', 'status', 'free', 'total', 'analysed')})
+            print(cid, 'night'); continue
         try:
             # Dos imágenes separadas unos segundos: una plaza solo cuenta como libre si lo está en ambas
             # (evita contar como libre un hueco por el que pasa o maniobra un coche).
             states = []
             for k in range(2):
                 if k: time.sleep(8)
-                boxes = detect(sess, fetch(cid))
+                boxes = detect(sess, fetch(cid), conf=0.1 if night else 0.25)
                 states.append([max([coverage(p, b) for b in boxes] + [0]) < 0.3 for p in cam['slots']])
             spaces = [{'id': f'{cid}-{i+1}', 'state': 'free' if states[0][i] and states[1][i] else 'occupied', 'polygon': p}
                       for i, p in enumerate(cam['slots'])]
