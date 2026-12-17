@@ -60,6 +60,7 @@ nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-ra
 .find .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .find input{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 220px}
 .find small{color:var(--mute);font-size:14px}
+.incl{margin:10px 0 0;font-size:14px;color:var(--ink)}.incl:empty{display:none}
 .near{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
 .near button{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:44px}
 .near button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -92,6 +93,7 @@ nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-ra
 <label for="q" data-t="q1">Nora zoaz?</label>
 <div class="row"><input id="q" list="auzoak" autocomplete="off" placeholder="Indautxu, Deusto, San Ignazio…"><small data-t="q2">edo egin klik mapan</small></div>
 <datalist id="auzoak"></datalist>
+<p id="inc" class="incl" aria-live="polite"></p>
 <ul class="near" id="near"></ul>
 </div>
 <div class="app">
@@ -196,7 +198,7 @@ i1:'Hutsune APIa',i2:'Beste aplikazio batzuek (nabigatzaileak, udal webgunea, ap
 e1:'Kamera guztiak eta plaza libreak',e2:'Kamera baten plazak, banan-banan',
 f1:'Datuak: Bilboko Udala · GeoBilbao (CC BY 3.0 ES) eta Eusko Jaurlaritza (Open Data Euskadi). Mapa: © OpenStreetMap kolaboratzaileak (ODbL). Ibilgailuen detekzioa: YOLOv8 (adimen artifiziala).',
 f2:'Prototipoa. Semaforoa, aurreikuspena eta plaza bereziak adibideko datuak dira.',
-upd:t=>`Azken analisia: ${t}`,now:'Oraintxe analizatuta zure gailuan, adimen artifizialarekin. Irudia ez da gordetzen.',busy:'Analizatzen…',
+upd:t=>`Azken analisia: ${t}`,inc:n=>`⚠ ${n} obra edo gorabehera 500 m-ra (Eusko Jaurlaritzaren trafiko APIa, zuzenean)`,inc0:'Ez dago obrarik ez gorabeherarik 500 m-ra (Eusko Jaurlaritzaren trafiko APIa)',now:'Oraintxe analizatuta zure gailuan, adimen artifizialarekin. Irudia ez da gordetzen.',busy:'Analizatzen…',
 hi:'Leku asko',mid:'Gutxi',full:'Beteta',spaces:n=>`${n} leku`,fc:(z,h,n)=>`${z}: gaur ${h}:00etan ${n} plaza libre inguru espero dira.`,
 sp:[['Egoiliarren aparkalekuak','Udal aparkalekuak egoiliarrentzat, kokapen eta prezioekin.','Datu irekia: Aparcamientos Municipales para Residentes'],['Kargagune elektrikoak','Ibilgailu elektrikoak kargatzeko puntuak kalean.','Datu irekia: Electrolineras'],['Taxi geltokiak','Aparkatu ezin den tokiak, nahasketak saihesteko.','Datu irekia: Paradas de Taxi'],['MUP plazak','Mugikortasun urriko pertsonentzako plazak.','Argitaratzeke: udalari irekitzea proposatzen zaio']]},
 es:{lema:'Hutsuneak bete · Encuentra aparcamiento en Bilbao con datos abiertos',n1:'Cámaras',n2:'Aparcamientos',n3:'Previsión',n4:'Plazas especiales',
@@ -212,7 +214,7 @@ i1:'API de Hutsune',i2:'Otras aplicaciones (navegadores, la web municipal, tarje
 e1:'Todas las cámaras y sus plazas libres',e2:'Las plazas de una cámara, una a una',
 f1:'Datos: Ayuntamiento de Bilbao · GeoBilbao (CC BY 3.0 ES) y Gobierno Vasco (Open Data Euskadi). Mapa: © colaboradores de OpenStreetMap (ODbL). Detección de vehículos: YOLOv8 (inteligencia artificial).',
 f2:'Prototipo. El semáforo, la previsión y las plazas especiales son datos de ejemplo.',
-upd:t=>`Último análisis: ${t}`,now:'Analizada ahora mismo en tu dispositivo, con inteligencia artificial. La imagen no se guarda.',busy:'Analizando…',
+upd:t=>`Último análisis: ${t}`,inc:n=>`⚠ ${n} obras o incidencias a menos de 500 m (API de tráfico del Gobierno Vasco, en directo)`,inc0:'Sin obras ni incidencias a menos de 500 m (API de tráfico del Gobierno Vasco)',now:'Analizada ahora mismo en tu dispositivo, con inteligencia artificial. La imagen no se guarda.',busy:'Analizando…',
 hi:'Muchas plazas',mid:'Pocas',full:'Lleno',spaces:n=>`${n} plazas`,fc:(z,h,n)=>`${z}: hoy a las ${h}:00 se esperan unas ${n} plazas libres.`,
 sp:[['Aparcamientos para residentes','Aparcamientos municipales para residentes, con ubicación y precios.','Dato abierto: Aparcamientos Municipales para Residentes'],['Electrolineras','Puntos de recarga de vehículos eléctricos en la calle.','Dato abierto: Electrolineras'],['Paradas de taxi','Lugares donde no se puede aparcar, para evitar confusiones.','Dato abierto: Paradas de Taxi'],['Plazas PMR','Plazas para personas con movilidad reducida.','Sin publicar: se propone al Ayuntamiento abrir el dato']]}};
 const PARK=[['Indautxu',212,'hi'],['Euskalduna',96,'hi'],['Moyua',34,'mid'],['Arriaga',8,'mid'],['Zabalburu',0,'full']];
@@ -262,7 +264,7 @@ function setDest(ll,name){S.dest=ll;S.destName=name;if(innerWidth<900)setTimeout
  pin=L_.marker(ll,{zIndexOffset:2000,interactive:false,icon:L_.divIcon({className:'',iconSize:[28,36],iconAnchor:[14,36],html:'<svg width="28" height="36" viewBox="0 0 28 36"><path d="M14 35C14 35 2 21 2 13a12 12 0 0 1 24 0c0 8-12 22-12 22z" fill="#14181a" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="5" fill="#fff"/></svg>'})}).addTo(map);ring=L_.circle(ll,{radius:700,color:'#1a385e',weight:2,dashArray:'6 6',fillOpacity:.06}).addTo(map);
  const cand=CAMS.filter(c=>LIVE[c.id]&&LIVE[c.id].status=='ok').map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]);
  const any=CAMS.map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]);
- S.cam=(cand[0]&&cand[0][1]<1200)?cand[0][0]:any[0][0];map.setView(ll,15);drawCam();near();if(PROXY)analyseNear(ll)}
+ S.cam=(cand[0]&&cand[0][1]<1200)?cand[0][0]:any[0][0];map.setView(ll,15);drawCam();near();showInc(ll);if(PROXY)analyseNear(ll)}
 function drawRest(){
  $('lights').innerHTML=PARK.map(([n,v,s])=>`<div class="lt"><i style="background:var(${s=='hi'?'--free':s=='mid'?'--part':'--busy'})"></i><div><b>${n}</b><span>${t()[s]} · ${t().spaces(v)}</span></div></div>`).join('');
  $('zones').innerHTML=Object.keys(ZON).map(z=>`<button data-z="${z}" aria-pressed="${z==S.zone}">${z}</button>`).join('');
@@ -320,6 +322,17 @@ async function analyseNear(ll){
  const ids=CAMS.filter(c=>ZONAS[c.id]).map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]).slice(0,4).filter(x=>x[1]<2500).map(x=>x[0]);
  await Promise.all(ids.map(id=>analyse(id).catch(()=>{})))}
 async function analyseAll(){for(const id of Object.keys(ZONAS)){try{await analyse(+id)}catch(e){}}drawMarkers();near();if(AN[S.cam])drawCam()}
+
+// API de tráfico del Gobierno Vasco (Open Data Euskadi): obras e incidencias del Ayuntamiento de Bilbao (fuente 5)
+let INC=null,incMarks=[];
+const decode=h=>{const t=document.createElement('textarea');t.innerHTML=h;return t.value};
+async function loadInc(){if(INC)return INC;const now=Date.now();let all=[];
+ try{for(let p=1;p<=5;p++){const r=await fetch(`https://api.euskadi.eus/traffic/v1.0/incidences/bySource/5?_page=${p}`);if(!r.ok)break;const j=await r.json();all=all.concat(j.incidences||[]);if(p>=j.totalPages)break}}catch(e){}
+ INC=all.filter(i=>i.latitude&&i.longitude&&(!i.startDate||new Date(i.startDate)<=now)&&(!i.endDate||new Date(i.endDate)>=now)).map(i=>({ll:[+i.latitude,+i.longitude],n:decode(i.incidenceName||i.cause||i.incidenceType||''),t:i.incidenceType||''}));return INC}
+async function showInc(ll){const L=await loadInc();incMarks.forEach(m=>m.remove());incMarks=[];
+ const near=L.filter(i=>dist(ll,i.ll)<500);
+ near.forEach(i=>{const m=L_.marker(i.ll,{icon:L_.divIcon({className:'',iconSize:[18,18],html:'<div style="width:18px;height:18px;background:#f2b705;border:2px solid #14181a;transform:rotate(45deg)"></div>'}),title:`${i.t}: ${i.n}`,zIndexOffset:500}).addTo(map);incMarks.push(m)});
+ const el=$('inc');if(el){el.textContent=near.length?t().inc(near.length):t().inc0}}
 let GEN=null;
 function lang(){document.documentElement.lang=S.lang;try{localStorage.setItem('hutsune-lang',S.lang)}catch(e){}
  document.querySelectorAll('[data-t]').forEach(e=>{const v=t()[e.dataset.t];if(typeof v=='string')e.textContent=v});
