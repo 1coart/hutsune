@@ -1,0 +1,15 @@
+{
+  "name": "Hutsune · Hutsuneak bete",
+  "short_name": "Hutsune",
+  "description": "Bilbon aparkaleku libreak aurkitu, udal kamera publikoekin eta adimen artifizialarekin.",
+  "lang": "eu",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1a385e",
+  "icons": [
+    { "src": "img/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
