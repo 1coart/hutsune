@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="eu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hutsune · Hutsuneak bete</title>
+<meta name="description" content="Hutsune: Bilbon aparkaleku libreak aurkitu, udal kamera publikoekin eta adimen artifizialarekin. Encuentra plazas libres en Bilbao con las cámaras públicas y la IA.">
+<link rel="icon" href="img/icono.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#14181a;--mute:#5b6469;--line:#e3e7e9;--panel:#f3f5f6;--brand:#1a385e;--free:#18b781;--busy:#d9534f;--part:#f2b705}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0;letter-spacing:-.01em}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+button{font:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--part);outline-offset:2px}
+pre,.scroll{overflow-x:auto}
+a{color:var(--brand)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--brand);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding-block:16px}
+.logo{display:flex;align-items:center;gap:12px;font:800 34px/1 Inter,sans-serif;letter-spacing:-.03em}
+.logo img{width:46px;height:46px}
+.lema{font:500 19px/1.25 Inter,sans-serif;flex:1 1 220px}
+.lang{display:flex;border:2px solid #fff;border-radius:999px;overflow:hidden}
+.lang button{background:none;color:#fff;border:0;padding:8px 16px;min-height:44px;font-weight:600}
+.lang button[aria-pressed=true]{background:#fff;color:var(--brand)}
+nav.scroll{display:flex;gap:6px;padding-block:10px;border-bottom:1px solid var(--line)}
+nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 14px;border-radius:999px;background:var(--panel);font-size:15px}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--free)}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--free);animation:p 1.6s infinite}
+@keyframes p{50%{opacity:.3}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="logo"><img src="img/icono_negativo.svg" alt=""><span>hutsune</span></div>
+<div class="lema" data-t="lema">Hutsuneak bete · Bilbon aparkalekua aurkitu, datu irekiekin</div>
+<div class="lang" role="group" aria-label="Hizkuntza / Idioma"><button id="l-eu" aria-pressed="true">EU</button><button id="l-es" aria-pressed="false">ES</button></div>
+</div></header>
+<div class="wrap"><nav class="scroll">
+<a href="#kamerak" data-t="n1">Kamerak</a><a href="#aparkalekuak" data-t="n2">Aparkalekuak</a><a href="#aurreikuspena" data-t="n3">Aurreikuspena</a><a href="#bereziak" data-t="n4">Plaza bereziak</a><a href="#api">API</a>
+</nav></div>
+
+<style>
+#kamerak{padding-block:20px 28px}
+.find{background:var(--panel);border-radius:14px;padding:16px;margin-bottom:18px}
+.find label{display:block;font:800 22px/1.1 Inter,sans-serif;margin-bottom:10px}
+.find .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.find input{font:inherit;font-size:16px;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);flex:1 1 220px}
+.find small{color:var(--mute);font-size:14px}
+.near{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.near button{width:100%;display:flex;justify-content:space-between;gap:10px;align-items:center;text-align:left;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:44px}
+.near button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.near b{white-space:nowrap}.near b.f{color:var(--free)}.near b.z{color:var(--busy)}.near b.n{color:var(--mute);font-weight:500;font-size:13px;white-space:normal;text-align:right;max-width:42%}
+.near span small{display:block;color:var(--mute)}
+.app{display:grid;gap:18px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}}
+#map{height:420px;border-radius:14px;z-index:0}
+@media(min-width:900px){#map{height:100%;min-height:460px}}
+.pin{border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+.pin.l{display:grid;place-items:center;color:#fff;font:700 12px Inter,sans-serif}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.cam h2{font-size:clamp(26px,4vw,38px)}
+.stats{display:flex;flex-wrap:wrap;gap:4px 18px;margin:10px 0 12px;align-items:baseline}
+.big{font:800 50px/1 Inter,sans-serif;color:var(--free)}
+.big.zero{color:var(--busy)}.big.na{color:var(--mute)}
+.stats span{color:var(--mute);font-size:15px}
+.shot{position:relative;border-radius:12px;overflow:hidden;background:#111;aspect-ratio:16/9}
+.shot img,.shot svg{position:absolute;inset:0;width:100%;height:100%}
+.shot polygon.occupied{fill:#d9534f33;stroke:#ff9c9c;stroke-width:3}
+.shot polygon.free{fill:#18b78199;stroke:#fff;stroke-width:4}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+.tog{margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+.tog button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 14px;min-height:40px;font-size:14px}
+</style>
+<section id="kamerak" class="wrap">
+<div class="find">
+<label for="q" data-t="q1">Nora zoaz?</label>
+<div class="row"><input id="q" list="auzoak" autocomplete="off" placeholder="Indautxu, Deusto, San Ignazio…"><small data-t="q2">edo egin klik mapan</small></div>
+<datalist id="auzoak"></datalist>
+<ul class="near" id="near"></ul>
+</div>
+<div class="app">
+<div>
+<div id="map" aria-label="Mapa"></div>
+<div class="legend"><span><i style="background:var(--free)"></i><span data-t="g1">Zuzeneko analisia (plaza libreak)</span></span><span><i style="background:var(--brand)"></i><span data-t="g2">Kamera erabilgarria</span></span><span><i style="background:var(--part)"></i><span data-t="g3">Kamera partziala</span></span></div>
+</div>
+<div class="cam">
+<span class="live" id="c-live" data-t="live">Zuzenean</span>
+<h2 id="c-name"></h2>
+<div class="stats"><div class="big" id="c-free"></div><span id="c-meta"></span></div>
+<div class="shot" id="shot"></div>
+<div class="tog"><button id="reload" data-t="rl">Irudia eguneratu</button></div>
+<p class="note" id="c-note"></p>
+</div>
+</div>
+</section>
+
+<style>
+.band{background:var(--panel);padding-block:36px}
+.band h2,.plain h2{font-size:clamp(28px,4vw,40px);margin-bottom:6px}
+.sub{color:var(--mute);max-width:70ch;margin:0 0 18px}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--part);color:#14181a;margin-bottom:10px}
+.lights{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr))}
+.lt{background:var(--bg);border-radius:12px;padding:14px 16px;display:flex;gap:14px;align-items:center}
+.lt i{flex:none;width:34px;height:34px;border-radius:50%}
+.lt b{display:block;font-size:19px}
+.lt span{color:var(--mute);font-size:14px}
+.plain{padding-block:36px}
+.zones{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.zones button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:8px 16px;min-height:44px}
+.zones button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.bars{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;align-items:end;height:200px;border-bottom:2px solid var(--ink)}
+.bars div{background:var(--free);border-radius:4px 4px 0 0}
+.bars div.low{background:var(--busy)}
+.bars div.now{outline:3px solid var(--ink);outline-offset:1px}
+.hrs{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;font-size:13px;color:var(--mute);text-align:center;margin-top:4px}
+.fc{font-size:17px;margin-top:14px}
+.sp{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.sp div{background:var(--bg);border-radius:12px;padding:16px;border-top:6px solid var(--brand)}
+.sp div.pend{border-top-color:var(--part)}
+.sp h3{font-size:20px;margin-bottom:6px}
+.sp p{margin:0;color:var(--mute);font-size:15px}
+.sp em{display:block;font-style:normal;font-weight:600;font-size:14px;margin-top:10px}
+pre{background:#14181a;color:#e6f0ea;border-radius:12px;padding:16px;font-size:14px;line-height:1.5;margin:0;max-height:420px}
+.eps{display:grid;gap:8px;margin-bottom:14px}
+.eps a{display:flex;flex-wrap:wrap;gap:4px 12px;padding:10px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--ink)}
+.eps code{font-weight:600;overflow-wrap:anywhere}
+.eps span{color:var(--mute);font-size:14px}
+footer{border-top:1px solid var(--line);padding-block:22px 40px;color:var(--mute);font-size:14px}
+</style>
+<section id="aparkalekuak" class="band"><div class="wrap">
+<span class="tag" data-t="tag">Adibideko datuak</span>
+<h2 data-t="a1">Aparkaleku publikoen semaforoa</h2>
+<p class="sub" data-t="a2"></p>
+<div class="lights" id="lights"></div>
+</div></section>
+<section id="aurreikuspena" class="plain wrap">
+<span class="tag" data-t="tag">Adibideko datuak</span>
+<h2 data-t="p1">Plaza libreen aurreikuspena, orduka</h2>
+<p class="sub" data-t="p2"></p>
+<div class="zones" id="zones"></div>
+<div class="bars" id="bars" role="img"></div>
+<div class="hrs" id="hrs"></div>
+<p class="fc" id="fc"></p>
+</section>
+<section id="bereziak" class="band"><div class="wrap">
+<h2 data-t="b1">Plaza bereziak</h2>
+<p class="sub" data-t="b2"></p>
+<div class="sp" id="sp"></div>
+</div></section>
+<section id="api" class="plain wrap">
+<h2 data-t="i1">Hutsune APIa</h2>
+<p class="sub" data-t="i2"></p>
+<div class="eps">
+<a href="api/v1/kamerak.json"><code>GET /api/v1/kamerak.json</code><span data-t="e1">Kamera guztiak eta plaza libreak</span></a>
+<a id="ep2" href="api/v1/kamerak/86.json"><code id="ep2c">GET /api/v1/kamerak/86.json</code><span data-t="e2">Kamera baten plazak, banan-banan</span></a>
+</div>
+<pre id="json"></pre>
+</section>
+<footer><div class="wrap">
+<p data-t="f1"></p>
+<p data-t="f2"></p>
+<p id="upd"></p>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const T={
+eu:{lema:'Hutsuneak bete · Bilbon aparkalekua aurkitu, datu irekiekin',n1:'Kamerak',n2:'Aparkalekuak',n3:'Aurreikuspena',n4:'Plaza bereziak',
+g1:'Zuzeneko analisia (plaza libreak)',g2:'Kamera erabilgarria',g3:'Kamera partziala',tag:'Adibideko datuak',live:'Zuzenean',rl:'Irudia eguneratu',
+q1:'Nora zoaz?',q2:'edo egin klik mapan',nr:n=>n?`${n}: kamerarik gertukoenak`:'Kamerarik gertukoenak, markatutako puntutik',nd:'analisirik gabe oraindik',
+free:n=>'plaza libre',meta:(o,t)=>`${o} beteta · ${t} plaza zainduta`,ago:m=>m<1?'oraintxe':`duela ${m} min`,
+note:a=>`Irudia zuzenean kargatzen da GeoBilbaotik. Plazen analisia: ${a} (10 minuturo eguneratzen da). Irudiak ez dira gordetzen.`,
+na:'Kamera hau ez dago oraindik analizatuta. Irudia zuzenean ikus dezakezu.',err:'Ezin izan da irudia kargatu.',
+a2:'Kamerarik ez dagoen tokietan, gertuko aparkaleku publikoetan zenbat leku dagoen. Bilbok ez du okupazio hori datu ireki gisa argitaratzen oraindik; Hutsunek argitaratzea proposatzen du.',
+p1:'Plaza libreen aurreikuspena, orduka',p2:'Kameren historikotik eta trafikoaren egoeratik kalkulatua: zenbat plaza libre egoten diren normalean zonalde bakoitzean.',
+b1:'Plaza bereziak',b2:'Mapan geruza gisa erakutsiko dira, Bilboko Udalaren datu irekietatik.',
+i1:'Hutsune APIa',i2:'Beste aplikazio batzuek (nabigatzaileak, udal webgunea, aparkaleku-txartelak) plaza libreak kontsulta ditzakete. JSON formatua, lizentzia irekia.',
+e1:'Kamera guztiak eta plaza libreak',e2:'Kamera baten plazak, banan-banan',
+f1:'Datuak: Bilboko Udala · GeoBilbao (CC BY 3.0 ES) eta Eusko Jaurlaritza (Open Data Euskadi). Mapa: © OpenStreetMap kolaboratzaileak (ODbL). Ibilgailuen detekzioa: YOLOv8 (adimen artifiziala).',
+f2:'Prototipoa. Semaforoa, aurreikuspena eta plaza bereziak adibideko datuak dira.',
+upd:t=>`Azken analisia: ${t}`,now:'Oraintxe analizatuta zure gailuan, adimen artifizialarekin. Irudia ez da gordetzen.',busy:'Analizatzen…',
+hi:'Leku asko',mid:'Gutxi',full:'Beteta',spaces:n=>`${n} leku`,fc:(z,h,n)=>`${z}: gaur ${h}:00etan ${n} plaza libre inguru espero dira.`,
+sp:[['Egoiliarren aparkalekuak','Udal aparkalekuak egoiliarrentzat, kokapen eta prezioekin.','Datu irekia: Aparcamientos Municipales para Residentes'],['Kargagune elektrikoak','Ibilgailu elektrikoak kargatzeko puntuak kalean.','Datu irekia: Electrolineras'],['Taxi geltokiak','Aparkatu ezin den tokiak, nahasketak saihesteko.','Datu irekia: Paradas de Taxi'],['MUP plazak','Mugikortasun urriko pertsonentzako plazak.','Argitaratzeke: udalari irekitzea proposatzen zaio']]},
+es:{lema:'Hutsuneak bete · Encuentra aparcamiento en Bilbao con datos abiertos',n1:'Cámaras',n2:'Aparcamientos',n3:'Previsión',n4:'Plazas especiales',
+g1:'Análisis en directo (plazas libres)',g2:'Cámara útil',g3:'Cámara parcial',tag:'Datos de ejemplo',live:'En directo',rl:'Actualizar imagen',
+q1:'¿A dónde vas?',q2:'o pulsa en el mapa',nr:n=>n?`Cámaras más cercanas a ${n}`:'Cámaras más cercanas al punto marcado',nd:'aún sin análisis',
+free:n=>n==1?'plaza libre':'plazas libres',meta:(o,t)=>`${o} ocupadas · ${t} plazas vigiladas`,ago:m=>m<1?'ahora mismo':`hace ${m} min`,
+note:a=>`La imagen se carga en directo desde GeoBilbao. Análisis de plazas: ${a} (se actualiza cada 10 minutos). Las imágenes no se guardan.`,
+na:'Esta cámara aún no se analiza. Puedes ver su imagen en directo.',err:'No se ha podido cargar la imagen.',
+a2:'Donde no hay cámaras, cuántas plazas quedan en los aparcamientos públicos cercanos. Bilbao todavía no publica esa ocupación como dato abierto; Hutsune propone publicarla.',
+p1:'Previsión de plazas libres, por horas',p2:'Calculada con el histórico de las cámaras y el estado del tráfico: cuántas plazas suele haber libres en cada zona.',
+b1:'Plazas especiales',b2:'Se mostrarán como capas del mapa, a partir de los datos abiertos del Ayuntamiento de Bilbao.',
+i1:'API de Hutsune',i2:'Otras aplicaciones (navegadores, la web municipal, tarjetas de aparcamiento) pueden consultar las plazas libres. Formato JSON, licencia abierta.',
+e1:'Todas las cámaras y sus plazas libres',e2:'Las plazas de una cámara, una a una',
+f1:'Datos: Ayuntamiento de Bilbao · GeoBilbao (CC BY 3.0 ES) y Gobierno Vasco (Open Data Euskadi). Mapa: © colaboradores de OpenStreetMap (ODbL). Detección de vehículos: YOLOv8 (inteligencia artificial).',
+f2:'Prototipo. El semáforo, la previsión y las plazas especiales son datos de ejemplo.',
+upd:t=>`Último análisis: ${t}`,now:'Analizada ahora mismo en tu dispositivo, con inteligencia artificial. La imagen no se guarda.',busy:'Analizando…',
+hi:'Muchas plazas',mid:'Pocas',full:'Lleno',spaces:n=>`${n} plazas`,fc:(z,h,n)=>`${z}: hoy a las ${h}:00 se esperan unas ${n} plazas libres.`,
+sp:[['Aparcamientos para residentes','Aparcamientos municipales para residentes, con ubicación y precios.','Dato abierto: Aparcamientos Municipales para Residentes'],['Electrolineras','Puntos de recarga de vehículos eléctricos en la calle.','Dato abierto: Electrolineras'],['Paradas de taxi','Lugares donde no se puede aparcar, para evitar confusiones.','Dato abierto: Paradas de Taxi'],['Plazas PMR','Plazas para personas con movilidad reducida.','Sin publicar: se propone al Ayuntamiento abrir el dato']]}};
+const PARK=[['Indautxu',212,'hi'],['Euskalduna',96,'hi'],['Moyua',34,'mid'],['Arriaga',8,'mid'],['Zabalburu',0,'full']];
+const ZON={Indautxu:[5,6,4,2,2,3,3,2,2,3,5,4,3,3,4,7],Deusto:[6,5,4,4,5,6,5,4,5,6,7,6,5,5,6,8],Elorrieta:[9,7,5,4,4,5,6,6,6,7,9,10,11,12,13,14]};
+const IMG=id=>`https://www.geobilbao.eus/geobilbao/api/cameraImage/GEOBILBAO_CamarasMunicipales/${id}?t=${Date.now()}`;
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let S={lang:'eu',cam:86,zone:'Indautxu',dest:null,destName:null};
+try{const v=localStorage.getItem('hutsune-lang');if(v)S.lang=v}catch(e){}
+let CAMS=[],LIVE={},DET={},AUZ={},map,marks={},pin=null,ring=null;
+const t=()=>T[S.lang];
+const mins=iso=>Math.max(0,Math.round((Date.now()-new Date(iso))/60000));
+const dist=(a,b)=>map.distance(a,b);
+function drawMarkers(){
+ Object.values(marks).forEach(m=>m.remove());marks={};
+ CAMS.forEach(c=>{const L=LIVE[c.id],live=L&&L.status=='ok',size=live?28:16;
+  const html=live?`<div class="pin l" style="width:${size}px;height:${size}px;background:${L.free?'var(--free)':'var(--busy)'}">${L.free}</div>`:`<div class="pin" style="width:${size}px;height:${size}px;background:${c.u=='u'?'var(--brand)':'var(--part)'}"></div>`;
+  const m=L_.marker([c.lat,c.lon],{icon:L_.divIcon({html,className:'',iconSize:[size,size]}),title:c.n,zIndexOffset:live?1000:0}).addTo(map);
+  m.on('click',()=>{S.cam=c.id;drawCam();near()});marks[c.id]=m});
+}
+async function loadDet(id){if(!LIVE[id]||LIVE[id].status!='ok')return null;if(DET[id])return DET[id];
+ try{DET[id]=await (await fetch(`api/v1/kamerak/${id}.json`,{cache:'no-store'})).json()}catch(e){DET[id]=null}return DET[id]}
+async function drawCam(fresh){
+ const c=CAMS.find(x=>x.id==S.cam);if(!c)return;const L=LIVE[c.id];let d=null;
+ if(PROXY&&ZONAS[c.id]){if(fresh||!AN[c.id]){$('c-note').textContent=t().busy;try{await analyse(c.id)}catch(e){}}if(c.id!=S.cam)return;d=AN[c.id]||null}
+ if(!d)d=await loadDet(c.id);
+ $('c-name').textContent=c.n;$('c-live').style.visibility=d?'visible':'hidden';
+ if(d){$('c-free').textContent=d.free+' '+t().free(d.free);$('c-free').className='big'+(d.free?'':' zero');$('c-meta').textContent=t().meta(d.occupied,d.total);
+  $('c-note').textContent=d.live?t().now:t().note(t().ago(mins(d.analysed)));
+  $('shot').innerHTML=`<img alt="${esc(c.n)}" src="${d.live?d.url:IMG(c.id)}"><svg viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">${d.spaces.map(s=>`<polygon class="${s.state}" points="${s.polygon.map(q=>q.join(',')).join(' ')}"/>`).join('')}</svg>`}
+ else{$('c-free').textContent='—';$('c-free').className='big na';$('c-meta').textContent='';$('c-note').textContent=t().na;
+  $('shot').innerHTML=`<img alt="${esc(c.n)}" src="${IMG(c.id)}">`}
+ const im=$('shot').querySelector('img');im.onerror=()=>{$('c-note').textContent=t().err};
+ $('ep2').href=`api/v1/kamerak/${d?c.id:86}.json`;$('ep2c').textContent=`GET /api/v1/kamerak/${d?c.id:86}.json`;
+ const sample=(d&&!d.live?d:null)||await loadDet(c.id)||await loadDet(86);if(sample){const s=JSON.parse(JSON.stringify(sample));s.spaces=s.spaces.slice(0,3).map(x=>({...x,polygon:x.polygon.slice(0,2).concat(['…'])}));s.spaces.push('…');$('json').textContent=JSON.stringify(s,null,2)}
+ if(marks[c.id])map.panTo([c.lat,c.lon],{animate:true});
+ document.querySelectorAll('#near button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id==S.cam));
+}
+function near(){
+ if(!S.dest){$('near').innerHTML='';return}
+ const L=CAMS.map(c=>({c,m:dist(S.dest,[c.lat,c.lon])})).sort((a,b)=>a.m-b.m).slice(0,5);
+ $('near').innerHTML=`<li><small>${esc(t().nr(S.destName))}</small></li>`+L.map(({c,m})=>{const l=LIVE[c.id];const ok=l&&l.status=='ok';
+  return `<li><button data-id="${c.id}" aria-pressed="${c.id==S.cam}"><span>${esc(c.n)}<small>${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km'}</small></span>${ok?`<b class="${l.free?'f':'z'}">${l.free} ${t().free(l.free)}</b>`:`<b class="n">${t().nd}</b>`}</button></li>`}).join('');
+}
+function setDest(ll,name){S.dest=ll;S.destName=name;
+ if(pin)pin.remove();if(ring)ring.remove();
+ pin=L_.marker(ll,{zIndexOffset:2000,interactive:false,icon:L_.divIcon({className:'',iconSize:[28,36],iconAnchor:[14,36],html:'<svg width="28" height="36" viewBox="0 0 28 36"><path d="M14 35C14 35 2 21 2 13a12 12 0 0 1 24 0c0 8-12 22-12 22z" fill="#14181a" stroke="#fff" stroke-width="2"/><circle cx="14" cy="13" r="5" fill="#fff"/></svg>'})}).addTo(map);ring=L_.circle(ll,{radius:700,color:'#1a385e',weight:2,dashArray:'6 6',fillOpacity:.06}).addTo(map);
+ const cand=CAMS.filter(c=>LIVE[c.id]&&LIVE[c.id].status=='ok').map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]);
+ const any=CAMS.map(c=>[c.id,dist(ll,[c.lat,c.lon])]).sort((a,b)=>a[1]-b[1]);
+ S.cam=(cand[0]&&cand[0][1]<1200)?cand[0][0]:any[0][0];map.setView(ll,15);drawCam();near()}
+function drawRest(){
+ $('lights').innerHTML=PARK.map(([n,v,s])=>`<div class="lt"><i style="background:var(${s=='hi'?'--free':s=='mid'?'--part':'--busy'})"></i><div><b>${n}</b><span>${t()[s]} · ${t().spaces(v)}</span></div></div>`).join('');
+ $('zones').innerHTML=Object.keys(ZON).map(z=>`<button data-z="${z}" aria-pressed="${z==S.zone}">${z}</button>`).join('');
+ const v=ZON[S.zone],m=Math.max(...v),ni=Math.min(15,Math.max(0,new Date().getHours()-7));
+ $('bars').innerHTML=v.map((x,i)=>`<div class="${x/m<.35?'low':''}${i==ni?' now':''}" style="height:${Math.max(4,x/m*100)}%" title="${i+7}:00 · ${x}"></div>`).join('');
+ $('bars').setAttribute('aria-label',v.map((x,i)=>`${i+7}:00 ${x}`).join(', '));
+ $('hrs').innerHTML=v.map((x,i)=>`<span>${i%2?'':i+7}</span>`).join('');
+ $('fc').textContent=t().fc(S.zone,ni+7,v[ni]);
+ $('sp').innerHTML=t().sp.map((s,i)=>`<div class="${i==3?'pend':''}"><h3>${s[0]}</h3><p>${s[1]}</p><em>${s[2]}</em></div>`).join('');
+}
+
+const PROXY=(window.HUTSUNE_PROXY||'').replace(/\/$/,'');
+const ORTDIR='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
+let ZONAS={},SESS=null,AN={};
+const VEHC=[2,3,5,7];
+const loadScript=src=>new Promise((ok,ko)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=ko;document.head.appendChild(e)});
+async function session(){if(SESS)return SESS;if(!window.ort)await loadScript(ORTDIR+'ort.min.js');
+ ort.env.wasm.wasmPaths=ORTDIR;ort.env.wasm.numThreads=1;SESS=await ort.InferenceSession.create('models/yolov8n.onnx',{executionProviders:['wasm']});return SESS}
+function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const[xi,yi]=p[i],[xj,yj]=p[j];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
+function cover(p,b){const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys),fy=b[1]+(b[3]-b[1])*.4,st=Math.max(2,Math.round(Math.min(x1-x0,y1-y0)/12));let t=0,h=0;
+ for(let x=x0;x<=x1;x+=st)for(let y=y0;y<=y1;y+=st){if(!inPoly(x,y,p))continue;t++;if(x>=b[0]&&x<=b[2]&&y>=fy&&y<=b[3])h++}return t?h/t:0}
+async function analyse(id){
+ const z=ZONAS[id];const res=await fetch(`${PROXY}/kamera/${id}.jpg?t=${Date.now()}`);if(!res.ok)throw new Error('img');
+ const blob=await res.blob(),bmp=await createImageBitmap(blob),sx=bmp.width/1280,sy=bmp.height/720;
+ const xs=z.zones.flat().map(q=>q[0]),ys=z.zones.flat().map(q=>q[1]);
+ const c0=Math.max(0,Math.min(...xs)-20),c1=Math.min(1280,Math.max(...xs)+20),r0=Math.max(0,Math.min(...ys)-20),r1=Math.min(720,Math.max(...ys)+20);
+ const X0=c0*sx,Y0=r0*sy,W=(c1-c0)*sx,H=(r1-r0)*sy,S=640,r=Math.min(S/W,S/H),dw=W*r,dh=H*r,px=(S-dw)/2,py=(S-dh)/2;
+ const cv=document.createElement('canvas');cv.width=cv.height=S;const g=cv.getContext('2d');g.fillStyle='rgb(114,114,114)';g.fillRect(0,0,S,S);g.drawImage(bmp,X0,Y0,W,H,px,py,dw,dh);
+ const d=g.getImageData(0,0,S,S).data,inp=new Float32Array(3*S*S);for(let i=0;i<S*S;i++){inp[i]=d[i*4]/255;inp[i+S*S]=d[i*4+1]/255;inp[i+2*S*S]=d[i*4+2]/255}
+ const s=await session(),out=(await s.run({[s.inputNames[0]]:new ort.Tensor('float32',inp,[1,3,S,S])}))[s.outputNames[0]],o=out.data,N=out.dims[2];
+ let B=[];for(let i=0;i<N;i++){let sc=0;for(const k of VEHC){const v=o[(4+k)*N+i];if(v>sc)sc=v}if(sc<.25)continue;
+  const cx=o[i],cy=o[N+i],w=o[2*N+i],h=o[3*N+i];B.push({sc,b:[cx-w/2,cy-h/2,cx+w/2,cy+h/2]})}
+ B.sort((a,b)=>b.sc-a.sc);const keep=[];for(const a of B){if(keep.every(k=>{const ix=Math.max(0,Math.min(a.b[2],k.b[2])-Math.max(a.b[0],k.b[0])),iy=Math.max(0,Math.min(a.b[3],k.b[3])-Math.max(a.b[1],k.b[1])),I=ix*iy,U=(a.b[2]-a.b[0])*(a.b[3]-a.b[1])+(k.b[2]-k.b[0])*(k.b[3]-k.b[1])-I;return I/U<.5}))keep.push(a)}
+ const boxes=keep.map(k=>k.b.map((v,j)=>j%2==0?((v-px)/r+X0)/sx:((v-py)/r+Y0)/sy));
+ const spaces=z.slots.map((p,i)=>({id:`${id}-${i+1}`,state:Math.max(0,...boxes.map(b=>cover(p,b)))>=.3?'occupied':'free',polygon:p}));
+ const free=spaces.filter(x=>x.state=='free').length;
+ if(AN[id]&&AN[id].url)URL.revokeObjectURL(AN[id].url);
+ AN[id]={id,free,occupied:spaces.length-free,total:spaces.length,spaces,analysed:new Date().toISOString(),url:URL.createObjectURL(blob),live:true};
+ if(LIVE[id]){LIVE[id].free=free;LIVE[id].status='ok'}return AN[id]}
+async function analyseAll(){for(const id of Object.keys(ZONAS)){try{await analyse(+id)}catch(e){}}drawMarkers();near();if(AN[S.cam])drawCam()}
+let GEN=null;
+function lang(){document.documentElement.lang=S.lang;try{localStorage.setItem('hutsune-lang',S.lang)}catch(e){}
+ document.querySelectorAll('[data-t]').forEach(e=>{const v=t()[e.dataset.t];if(typeof v=='string')e.textContent=v});
+ $('l-eu').setAttribute('aria-pressed',S.lang=='eu');$('l-es').setAttribute('aria-pressed',S.lang=='es');
+ if(GEN)$('upd').textContent=t().upd(new Date(GEN).toLocaleString(S.lang=='eu'?'eu-ES':'es-ES',{dateStyle:'short',timeStyle:'short'}));
+ drawRest();if(map){drawCam();near()}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.id){S.cam=+b.dataset.id;drawCam();near()}
+ else if(b.dataset.z){S.zone=b.dataset.z;drawRest()}
+ else if(b.id=='l-eu'||b.id=='l-es'){S.lang=b.id.slice(2);lang()}
+ else if(b.id=='reload'){if(PROXY&&ZONAS[S.cam])drawCam(true);else{const im=$('shot').querySelector('img');if(im)im.src=IMG(S.cam)}}});
+$('q').addEventListener('change',e=>{const k=Object.keys(AUZ).find(a=>a.toLowerCase()==e.target.value.trim().toLowerCase());if(k)setDest(AUZ[k],k)});
+const L_=window.L;
+async function start(){
+ lang();
+ map=L_.map('map',{scrollWheelZoom:false}).setView([43.262,-2.94],13);map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+ L_.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+ map.on('click',e=>{$('q').value='';setDest([e.latlng.lat,e.latlng.lng],null)});
+ const [cams,live,auz,zon]=await Promise.all([fetch('data/kamerak_bilbao.json').then(r=>r.json()),fetch('api/v1/kamerak.json',{cache:'no-store'}).then(r=>r.json()).catch(()=>({cameras:[]})),fetch('data/auzoak.json').then(r=>r.json()),fetch('data/zonas.json').then(r=>r.json())]);
+ zon.cameras.forEach(z=>ZONAS[z.id]=z);zon.cameras.forEach(z=>{if(!LIVE[z.id])LIVE[z.id]={id:z.id,status:'pending',free:null}});
+ CAMS=cams;AUZ=auz;live.cameras.forEach(c=>LIVE[c.id]=c);GEN=live.generated;
+ $('auzoak').innerHTML=Object.keys(AUZ).map(a=>`<option value="${a}">`).join('');
+ drawMarkers();lang();
+ if(PROXY)analyseAll();
+}
+start();
+setInterval(()=>{if(PROXY&&ZONAS[S.cam]&&!document.hidden)drawCam(true)},30000);
+setInterval(async()=>{try{const live=await (await fetch('api/v1/kamerak.json',{cache:'no-store'})).json();if(live.generated!=GEN){LIVE={};DET={};live.cameras.forEach(c=>LIVE[c.id]=c);GEN=live.generated;drawMarkers();lang()}}catch(e){}},120000);
+}
+</script>
+</body>
+</html>

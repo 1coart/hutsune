@@ -1,0 +1,61 @@
+name: Hutsune · análisis de cámaras
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # cada 10 minutos (GitHub puede retrasarlo unos minutos)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  analizar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Modelo de IA (en caché)
+        id: modelo
+        uses: actions/cache@v4
+        with:
+          path: pipeline/yolov8s.onnx
+          key: yolov8s-onnx-1280-v1
+
+      - name: Preparar el modelo (solo la primera vez)
+        if: steps.modelo.outputs.cache-hit != 'true'
+        run: |
+          pip install ultralytics onnx onnxslim
+          cd pipeline && python -c "from ultralytics import YOLO; YOLO('yolov8s.pt').export(format='onnx', imgsz=1280, simplify=True, opset=12)"
+
+      - run: pip install -r pipeline/requirements.txt
+
+      - name: Analizar las cámaras
+        run: python pipeline/detect.py
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  publicar:
+    needs: analizar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
