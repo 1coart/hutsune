@@ -2,6 +2,7 @@
 Escribe la API estática en site/api/v1/. Las imágenes se analizan en memoria y no se guardan."""
 import json, io, sys, time, datetime, urllib.request, pathlib
 from PIL import Image
+from vista import firma, parecido, UMBRAL
 import numpy as np
 import onnxruntime as ort
 
@@ -31,6 +32,9 @@ def coverage(p, b):
             tot += 1
             if b[0] <= x <= b[2] and fy <= y <= b[3]: hit += 1
     return hit / tot if tot else 0
+
+class CameraMoved(Exception):
+    """La cámara apunta a otro sitio: no se dan cifras."""
 
 def sun_altitude(lat=43.26, lon=-2.94, t=None):
     import math
@@ -87,13 +91,18 @@ def main():
             states = []
             for k in range(2):
                 if k: time.sleep(8)
-                boxes = detect(sess, fetch(cid), conf=0.1 if night else 0.25)
+                im = fetch(cid)
+                if k == 0 and cam.get('ref') and parecido(cam['ref'], firma(im)) < UMBRAL:
+                    raise CameraMoved()
+                boxes = detect(sess, im, conf=0.1 if night else 0.25)
                 states.append([max([coverage(p, b) for b in boxes] + [0]) < 0.3 for p in cam['slots']])
             spaces = [{'id': f'{cid}-{i+1}', 'state': 'free' if states[0][i] and states[1][i] else 'occupied', 'polygon': p}
                       for i, p in enumerate(cam['slots'])]
             free = sum(s['state'] == 'free' for s in spaces)
             rec.update(status='ok', analysed=now.isoformat(), free=free, occupied=len(spaces) - free,
                        total=len(spaces), vehicles_detected=len(boxes), spaces=spaces)
+        except CameraMoved:
+            rec.update(status='moved', analysed=now.isoformat(), free=None, spaces=[])
         except Exception as e:
             rec.update(status='error', analysed=now.isoformat(), error=type(e).__name__, free=None, spaces=[])
         json.dump(rec, open(OUT / 'kamerak' / f'{cid}.json', 'w'), ensure_ascii=False, indent=1)

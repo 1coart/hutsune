@@ -187,7 +187,7 @@ footer{border-top:1px solid var(--line);padding-block:22px 40px;color:var(--mute
 const T={
 eu:{lema:'Hutsuneak bete · Bilbon aparkalekua aurkitu, datu irekiekin',n1:'Kamerak',n2:'Aparkalekuak',n3:'Aurreikuspena',n4:'Plaza bereziak',
 g1:'Zuzeneko analisia (plaza libreak)',g2:'Kamera erabilgarria',g3:'Kamera partziala',tag:'Adibideko datuak',live:'Zuzenean',rl:'Irudia eguneratu',
-q1:'Nora zoaz?',ng:'gauez analisirik gabe',night:'Gauez kamera honen irudia ilunegia da; ez dugu plaza kopururik ematen, akatsik ez egiteko. Irudia zuzenean ikus dezakezu.',q2:'edo egin klik mapan',nr:n=>n?`${n}: kamerarik gertukoenak`:'Kamerarik gertukoenak, markatutako puntutik',nd:'analisirik gabe oraindik',
+q1:'Nora zoaz?',mv:'kamera mugituta',moved:'Kamerak beste toki batera begiratzen du orain; ez dugu plaza kopururik ematen jatorrizko ikuspegira itzuli arte.',ng:'gauez analisirik gabe',night:'Gauez kamera honen irudia ilunegia da; ez dugu plaza kopururik ematen, akatsik ez egiteko. Irudia zuzenean ikus dezakezu.',q2:'edo egin klik mapan',nr:n=>n?`${n}: kamerarik gertukoenak`:'Kamerarik gertukoenak, markatutako puntutik',nd:'analisirik gabe oraindik',
 free:n=>'plaza libre',meta:(o,t)=>`${o} beteta · ${t} plaza zainduta`,ago:m=>m<1?'oraintxe':`duela ${m} min`,
 note:a=>`Irudia zuzenean kargatzen da GeoBilbaotik. Plazen analisia: ${a} (10 minuturo eguneratzen da). Irudiak ez dira gordetzen.`,
 na:'Kamera hau ez dago oraindik analizatuta. Irudia zuzenean ikus dezakezu.',err:'Ezin izan da irudia kargatu.',
@@ -203,7 +203,7 @@ hi:'Leku asko',mid:'Gutxi',full:'Beteta',spaces:n=>`${n} leku`,fc:(z,h,n)=>`${z}
 sp:[['Egoiliarren aparkalekuak','Udal aparkalekuak egoiliarrentzat, kokapen eta prezioekin.','Datu irekia: Aparcamientos Municipales para Residentes'],['Kargagune elektrikoak','Ibilgailu elektrikoak kargatzeko puntuak kalean.','Datu irekia: Electrolineras'],['Taxi geltokiak','Aparkatu ezin den tokiak, nahasketak saihesteko.','Datu irekia: Paradas de Taxi'],['MUP plazak','Mugikortasun urriko pertsonentzako plazak.','Argitaratzeke: udalari irekitzea proposatzen zaio']]},
 es:{lema:'Hutsuneak bete · Encuentra aparcamiento en Bilbao con datos abiertos',n1:'Cámaras',n2:'Aparcamientos',n3:'Previsión',n4:'Plazas especiales',
 g1:'Análisis en directo (plazas libres)',g2:'Cámara útil',g3:'Cámara parcial',tag:'Datos de ejemplo',live:'En directo',rl:'Actualizar imagen',
-q1:'¿A dónde vas?',ng:'sin análisis de noche',night:'De noche la imagen de esta cámara es demasiado oscura; no damos número de plazas para no equivocarnos. Puedes ver la imagen en directo.',q2:'o pulsa en el mapa',nr:n=>n?`Cámaras más cercanas a ${n}`:'Cámaras más cercanas al punto marcado',nd:'aún sin análisis',
+q1:'¿A dónde vas?',mv:'cámara movida',moved:'La cámara apunta ahora a otro sitio; no damos número de plazas hasta que vuelva a su posición original.',ng:'sin análisis de noche',night:'De noche la imagen de esta cámara es demasiado oscura; no damos número de plazas para no equivocarnos. Puedes ver la imagen en directo.',q2:'o pulsa en el mapa',nr:n=>n?`Cámaras más cercanas a ${n}`:'Cámaras más cercanas al punto marcado',nd:'aún sin análisis',
 free:n=>n==1?'plaza libre':'plazas libres',meta:(o,t)=>`${o} ocupadas · ${t} plazas vigiladas`,ago:m=>m<1?'ahora mismo':`hace ${m} min`,
 note:a=>`La imagen se carga en directo desde GeoBilbao. Análisis de plazas: ${a} (se actualiza cada 10 minutos). Las imágenes no se guardan.`,
 na:'Esta cámara aún no se analiza. Puedes ver su imagen en directo.',err:'No se ha podido cargar la imagen.',
@@ -242,8 +242,8 @@ async function drawCam(fresh){
  if(PROXY&&ZONAS[c.id]){if(fresh||!AN[c.id]){$('c-note').textContent=t().busy;try{await analyse(c.id)}catch(e){}}if(c.id!=S.cam)return;d=AN[c.id]||null}
  if(!d)d=await loadDet(c.id);
  $('c-name').textContent=c.n;$('c-live').style.visibility=d?'visible':'hidden';
- if(d&&d.night){$('c-free').textContent='—';$('c-free').className='big na';$('c-meta').textContent='';$('c-note').textContent=t().night;
-  $('shot').innerHTML=`<img alt="${esc(c.n)}" src="${IMG(c.id)}">`}
+ if(d&&(d.night||d.moved)){$('c-free').textContent='—';$('c-free').className='big na';$('c-meta').textContent='';$('c-note').textContent=d.moved?t().moved:t().night;
+  $('shot').innerHTML=`<img alt="${esc(c.n)}" src="${d.url||IMG(c.id)}">`}
  else if(d){$('c-free').textContent=d.free+' '+t().free(d.free);$('c-free').className='big'+(d.free?'':' zero');$('c-meta').textContent=t().meta(d.occupied,d.total);
   $('c-note').textContent=d.live?t().now:t().note(t().ago(mins(d.analysed)));
   $('shot').innerHTML=`<img alt="${esc(c.n)}" src="${d.live?d.url:IMG(c.id)}"><svg viewBox="0 0 1280 720" preserveAspectRatio="none" aria-hidden="true">${d.spaces.map(s=>`<polygon class="${s.state}" points="${s.polygon.map(q=>q.join(',')).join(' ')}"/>`).join('')}</svg>`}
@@ -258,8 +258,8 @@ async function drawCam(fresh){
 function near(){
  if(!S.dest){$('near').innerHTML='';return}
  const L=CAMS.map(c=>({c,m:dist(S.dest,[c.lat,c.lon])})).sort((a,b)=>a.m-b.m).slice(0,5);
- $('near').innerHTML=`<li><small>${esc(t().nr(S.destName))}</small></li>`+L.map(({c,m})=>{const l=LIVE[c.id];const ok=l&&l.status=='ok'&&l.free!=null,ng=l&&l.status=='night';
-  return `<li><button data-id="${c.id}" aria-pressed="${c.id==S.cam}"><span>${esc(c.n)}<small>${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km'}</small></span>${ok?`<b class="${l.free?'f':'z'}">${l.free} ${t().free(l.free)}</b>`:`<b class="n">${ng?t().ng:t().nd}</b>`}</button></li>`}).join('');
+ $('near').innerHTML=`<li><small>${esc(t().nr(S.destName))}</small></li>`+L.map(({c,m})=>{const l=LIVE[c.id];const ok=l&&l.status=='ok'&&l.free!=null,ng=l&&l.status=='night',mv=l&&l.status=='moved';
+  return `<li><button data-id="${c.id}" aria-pressed="${c.id==S.cam}"><span>${esc(c.n)}<small>${m<1000?Math.round(m/10)*10+' m':(m/1000).toFixed(1)+' km'}</small></span>${ok?`<b class="${l.free?'f':'z'}">${l.free} ${t().free(l.free)}</b>`:`<b class="n">${mv?t().mv:ng?t().ng:t().nd}</b>`}</button></li>`}).join('');
 }
 function setDest(ll,name){S.dest=ll;S.destName=name;if(innerWidth<900)setTimeout(()=>document.querySelector('.cam').scrollIntoView({behavior:'smooth',block:'start'}),400);
  if(pin)pin.remove();if(ring)ring.remove();
@@ -301,11 +301,20 @@ async function detectZone(bmp,zone,sx,sy){
   const cx=o[i],cy=o[N+i],w=o[2*N+i],h=o[3*N+i];B.push({sc,b:[cx-w/2,cy-h/2,cx+w/2,cy+h/2]})}
  B.sort((a,b)=>b.sc-a.sc);const keep=[];for(const a of B){if(keep.every(k=>{const ix=Math.max(0,Math.min(a.b[2],k.b[2])-Math.max(a.b[0],k.b[0])),iy=Math.max(0,Math.min(a.b[3],k.b[3])-Math.max(a.b[1],k.b[1])),I=ix*iy,U=(a.b[2]-a.b[0])*(a.b[3]-a.b[1])+(k.b[2]-k.b[0])*(k.b[3]-k.b[1])-I;return I/U<.5}))keep.push(a)}
  return keep.map(k=>k.b.map((v,j)=>j%2==0?((v-px)/r+X0)/sx:((v-py)/r+Y0)/sy))}
+function firma(bmp){const W=160,H=90,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0,W,H);
+ const d=g.getImageData(0,0,W,H).data,a=new Float32Array(W*H);for(let i=0;i<W*H;i++)a[i]=d[i*4]*.299+d[i*4+1]*.587+d[i*4+2]*.114;
+ const w=W-1,h=H-1;let e=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++)e[y*w+x]=Math.abs(a[y*W+x+1]-a[y*W+x])+Math.abs(a[(y+1)*W+x]-a[y*W+x]);
+ const r=6,k=[];let ks=0;for(let i=-r;i<=r;i++){const v=Math.exp(-i*i/8);k.push(v);ks+=v}
+ const bl=(src,horiz)=>{const o=new Float32Array(w*h);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0;for(let i=-r;i<=r;i++){const xx=horiz?Math.min(w-1,Math.max(0,x+i)):x,yy=horiz?y:Math.min(h-1,Math.max(0,y+i));s+=src[yy*w+xx]*k[i+r]}o[y*w+x]=s/ks}return o};
+ e=bl(bl(e,true),false);const srt=Array.from(e).sort((p,q)=>p-q),p95=srt[Math.floor(.95*(srt.length-1))];
+ const out=[];for(let y=0;y<44;y++)for(let x=0;x<79;x++){let s=0;for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++)s+=Math.min(e[(2*y+dy)*w+2*x+dx],p95);out.push(s/4)}return out}
+function parecido(a,b){const n=a.length,ma=a.reduce((p,q)=>p+q,0)/n,mb=b.reduce((p,q)=>p+q,0)/n;let sa=0,sb=0,c=0;for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;sa+=x*x;sb+=y*y;c+=x*y}return c/Math.sqrt(sa*sb+1e-9)}
 let LOCK=Promise.resolve();const locked=fn=>{const p=LOCK.then(fn);LOCK=p.catch(()=>{});return p};
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function rawAnalyse(id){
  const z=ZONAS[id];const res=await fetch(`${PROXY}/kamera/${id}.jpg?t=${Date.now()}`);if(!res.ok)throw new Error('img');
  const blob=await res.blob(),bmp=await createImageBitmap(blob),sx=bmp.width/1280,sy=bmp.height/720;
+ if(z.ref&&parecido(z.ref.flat(),firma(bmp))<.18)return{blob,moved:true,t:Date.now()};
  let boxes=[];for(const zone of z.zones)boxes=boxes.concat(await locked(()=>detectZone(bmp,zone,sx,sy)));
  return{blob,free:z.slots.map(p=>Math.max(0,...boxes.map(b=>cover(p,b)))<.3),t:Date.now()}}
 const RAW={},BUSY={};
@@ -317,6 +326,7 @@ async function analyse(id){
  let prev=RAW[id];
  if(!prev||Date.now()-prev.t>120000){prev=await rawAnalyse(id);await sleep(6000)}
  const cur=await rawAnalyse(id);RAW[id]=cur;
+ if(cur.moved||prev.moved){delete RAW[id];if(AN[id]&&AN[id].url)URL.revokeObjectURL(AN[id].url);AN[id]={id,moved:true,free:null,total:z.slots.length,spaces:[],live:true,url:URL.createObjectURL(cur.blob),analysed:new Date().toISOString()};if(LIVE[id]){LIVE[id].free=null;LIVE[id].status='moved'}if(map&&CAMS.length){drawMarkers();near()}return AN[id]}
  // una plaza solo es libre si lo está en dos imágenes seguidas (evita coches maniobrando)
  const spaces=z.slots.map((p,i)=>({id:`${id}-${i+1}`,state:cur.free[i]&&prev.free[i]?'free':'occupied',polygon:p}));
  const free=spaces.filter(x=>x.state=='free').length;
